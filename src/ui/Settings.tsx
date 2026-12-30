@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/useStore'
 import { parsePence } from '../domain/money'
-import { TAX_YEARS } from '../config/taxYears'
+import { selectableTaxYears } from '../config/taxYears'
 import { loadDirHandle } from '../storage/handleStore'
 import { writeBackup } from '../storage/backup'
 import type { Settings as SettingsType } from '../storage/storage'
@@ -10,6 +10,7 @@ import { CLOUD_MODE, getSupabase } from '../config/supabase'
 import { signOut } from '../auth/session'
 import { PageHelp } from './components/PageHelp'
 import { PAGE_HELP } from '../config/pageHelp'
+import { saveErrorMessage } from './saveError'
 
 const TEXT_SIZE_OPTIONS: { value: SettingsType['textSize']; label: string }[] = [
   { value: 'normal', label: '보통 / Normal' },
@@ -18,7 +19,13 @@ const TEXT_SIZE_OPTIONS: { value: SettingsType['textSize']; label: string }[] = 
 ]
 
 export function Settings() {
-  const { state, setSettings, regenerateHomeOffice } = useStore()
+  const { state, setSettings, setHomeHours } = useStore()
+  const [saveError, setSaveError] = useState('')
+
+  async function guarded(fn: () => Promise<void>) {
+    setSaveError('')
+    try { await fn() } catch (e) { setSaveError(saveErrorMessage(e)) }
+  }
 
   const [hours, setHours] = useState(String(state.settings.hoursPerWeekAtHome))
   const [otherIncome, setOtherIncome] = useState(
@@ -37,32 +44,29 @@ export function Settings() {
   async function handleSaveHours() {
     const h = Number(hours)
     if (h > 0 && !isNaN(h)) {
-      await setSettings({ hoursPerWeekAtHome: h })
       // I2: regenerate home-office for every configured tax year (spec §12), not just the current one.
-      for (const ty of Object.keys(TAX_YEARS)) {
-        await regenerateHomeOffice(ty)
-      }
+      await guarded(() => setHomeHours(h, selectableTaxYears()))
     }
   }
 
   async function handleSaveOtherIncome() {
     const pence = parsePence(otherIncome)
     if (pence !== null) {
-      await setSettings({ otherIncomePence: pence })
+      await guarded(() => setSettings({ otherIncomePence: pence }))
     }
   }
 
   async function handleSaveThreshold() {
     const pence = parsePence(threshold)
     if (pence !== null) {
-      await setSettings({ largePurchaseThresholdPence: pence })
+      await guarded(() => setSettings({ largePurchaseThresholdPence: pence }))
     }
   }
 
   async function handleTextSizeChange(size: SettingsType['textSize']) {
     setTextSize(size)
     document.documentElement.dataset.textSize = size
-    await setSettings({ textSize: size })
+    await guarded(() => setSettings({ textSize: size }))
   }
 
   async function handleBackup() {
@@ -83,6 +87,7 @@ export function Settings() {
     <div className="settings-screen">
       <PageHelp content={PAGE_HELP.settings} />
       <h2>설정 / Settings</h2>
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
 
       {/* Text size */}
       <section className="settings-section">
@@ -153,7 +158,7 @@ export function Settings() {
             type="checkbox"
             aria-label="배우자가 기본세율 납세자인가요? / Is your spouse a basic-rate taxpayer?"
             checked={state.settings.spouseIsBasicRateTaxpayer}
-            onChange={e => setSettings({ spouseIsBasicRateTaxpayer: e.target.checked })}
+            onChange={e => guarded(() => setSettings({ spouseIsBasicRateTaxpayer: e.target.checked }))}
           />
           배우자가 기본세율 납세자인가요? / Is your spouse a basic-rate taxpayer?
         </label>

@@ -4,6 +4,7 @@ import { useStore } from '../state/useStore'
 import { parsePence } from '../domain/money'
 import { CATEGORIES } from '../config/categories'
 import type { Entry } from '../domain/entry'
+import { saveErrorMessage } from './saveError'
 
 export function EditEntry({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   const { updateEntry, softDelete, restore } = useStore()
@@ -12,26 +13,30 @@ export function EditEntry({ entry, onClose }: { entry: Entry; onClose: () => voi
   const [description, setDescription] = useState(entry.description)
   const [category, setCategory] = useState(entry.category)
   const [deleted, setDeleted] = useState(false)
+  const [saveError, setSaveError] = useState('')
+
+  async function attempt(fn: () => Promise<void>): Promise<boolean> {
+    setSaveError('')
+    try { await fn(); return true } catch (e) { setSaveError(saveErrorMessage(e)); return false }
+  }
 
   async function handleSave() {
     const pence = parsePence(amount)
     if (pence === null) return
-    await updateEntry(entry.id, { date, amountPence: pence, description, category })
-    onClose()
+    if (await attempt(() => updateEntry(entry.id, { date, amountPence: pence, description, category }))) onClose()
   }
 
   async function handleDelete() {
-    await softDelete(entry.id)
-    setDeleted(true)
+    if (await attempt(() => softDelete(entry.id))) setDeleted(true)
   }
 
   async function handleUndo() {
-    await restore(entry.id)
-    setDeleted(false)
+    if (await attempt(() => restore(entry.id))) setDeleted(false)
   }
 
   return (
     <div className="edit-entry">
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
       <label>
         날짜 / Date
         <input

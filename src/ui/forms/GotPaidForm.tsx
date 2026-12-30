@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../../state/useStore'
 import { parsePence } from '../../domain/money'
 import { MoneyDisplay } from '../components/MoneyDisplay'
+import { saveErrorMessage } from '../saveError'
 
 export function GotPaidForm({ onDone }: { onDone: () => void }) {
   const { state, addEntry } = useStore()
@@ -12,6 +13,7 @@ export function GotPaidForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('')
   const [amountError, setAmountError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   // Derive repeat-payer list: deduped by description, most recent amount
   const payers = useMemo(() => {
@@ -26,17 +28,28 @@ export function GotPaidForm({ onDone }: { onDone: () => void }) {
     return [...seen.entries()]
   }, [state.entries])
 
+  async function save(entry: Parameters<typeof addEntry>[0]) {
+    setSaveError('')
+    setBusy(true)
+    try {
+      await addEntry(entry)
+    } catch (e) {
+      setSaveError(saveErrorMessage(e))
+      setBusy(false)
+      return
+    }
+    onDone()
+  }
+
   async function addRepeat(description: string, amountPence: number) {
     if (busy) return
-    setBusy(true)
-    await addEntry({
+    await save({
       date: new Date().toISOString().slice(0, 10),
       type: 'income',
       amountPence,
       description,
       category: 'income',
     })
-    onDone()
   }
 
   async function handleSave() {
@@ -47,19 +60,18 @@ export function GotPaidForm({ onDone }: { onDone: () => void }) {
       return
     }
     setAmountError('')
-    setBusy(true)
-    await addEntry({
+    await save({
       date,
       type: 'income',
       amountPence: pence,
       description: name,
       category: 'income',
     })
-    onDone()
   }
 
   return (
     <div>
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
       {payers.map(([desc, pence]) => (
         <button key={desc} className="payer-chip" disabled={busy} onClick={() => addRepeat(desc, pence)}>
           {desc} — <MoneyDisplay pence={pence} />

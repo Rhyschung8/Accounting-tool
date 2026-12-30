@@ -1,4 +1,5 @@
 // src/config/taxYears.ts
+import { currentTaxYear } from '../domain/taxYear'
 export interface HomeOfficeBand { minHours: number; monthlyPence: number }
 
 export interface TaxYearRates {
@@ -80,8 +81,23 @@ export const TAX_YEARS: Record<string, TaxYearRates> = {
   '2026/27': RATES_2026_27,
 }
 
+/** True when official rates for this year are in TAX_YEARS (not borrowed from a nearby year). */
+export function ratesAreConfirmed(taxYear: string): boolean {
+  return taxYear in TAX_YEARS
+}
+
+// Years without configured rates borrow the nearest configured year, so the app keeps
+// working on 6 April before the new rates are added. Callers show a warning via ratesAreConfirmed.
 export function getRates(taxYear: string): TaxYearRates {
   const r = TAX_YEARS[taxYear]
-  if (!r) throw new Error(`No tax rates configured for ${taxYear}`)
-  return r
+  if (r) return r
+  if (!/^\d{4}\/\d{2}$/.test(taxYear)) throw new Error(`No tax rates configured for ${taxYear}`)
+  const years = Object.keys(TAX_YEARS).sort()
+  const earlier = years.filter(y => y < taxYear)
+  return TAX_YEARS[earlier.length > 0 ? earlier[earlier.length - 1] : years[0]]
+}
+
+/** Years to offer in tax-year pickers: every configured year plus the current one, newest first. */
+export function selectableTaxYears(): string[] {
+  return [...new Set([...Object.keys(TAX_YEARS), currentTaxYear()])].sort().reverse()
 }

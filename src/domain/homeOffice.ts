@@ -2,10 +2,17 @@ import type { TaxYearRates } from '../config/taxYears'
 import { makeEntry, type Entry } from './entry'
 import { taxYearBounds } from './taxYear'
 
+// HMRC's bands are hours per MONTH; the app asks for hours per week (easier to estimate).
+// Rounded down so the band is never over-claimed. Multiply before dividing to avoid 51.999….
+export function hoursPerMonthFromWeekly(hoursPerWeek: number): number {
+  return Math.floor((hoursPerWeek * 52) / 12)
+}
+
 export function monthlyBandPence(hoursPerWeek: number, rates: TaxYearRates): number {
+  const hoursPerMonth = hoursPerMonthFromWeekly(hoursPerWeek)
   let pence = 0
   for (const band of [...rates.homeOfficeBands].sort((a, b) => a.minHours - b.minHours)) {
-    if (hoursPerWeek >= band.minHours) pence = band.monthlyPence
+    if (hoursPerMonth >= band.minHours) pence = band.monthlyPence
   }
   return pence
 }

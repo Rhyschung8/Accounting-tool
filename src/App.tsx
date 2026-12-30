@@ -82,13 +82,35 @@ function AppShell({
  * Exported as both default and named so CloudApp can import as { App }.
  */
 export function App({ store, dirHandle, onFolderPicked, cloud }: AppProps) {
-  const [initialized, setInitialized] = useState(false)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
 
+  // Never show the app on a failed load: saving over an empty state would wipe her records.
   useEffect(() => {
-    store.init().then(() => setInitialized(true)).catch(() => setInitialized(true))
-  }, [store])
+    let live = true
+    setStatus('loading')
+    store.init().then(
+      () => { if (live) setStatus('ready') },
+      () => { if (live) setStatus('error') },
+    )
+    return () => { live = false }
+  }, [store, attempt])
 
-  if (!initialized) return null
+  // Pick up changes made on another device when she returns to this tab.
+  useEffect(() => {
+    if (status !== 'ready') return
+    const onVisible = () => { if (document.visibilityState === 'visible') store.refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [store, status])
+
+  if (status === 'loading') return null
+  if (status === 'error') return (
+    <div className="app-shell signin">
+      <p className="signin__note">인터넷 연결이 필요해요 / You need to be online to use this.</p>
+      <button className="btn-primary" onClick={() => setAttempt(a => a + 1)}>다시 시도 / Try again</button>
+    </div>
+  )
 
   return (
     <StoreProvider store={store}>

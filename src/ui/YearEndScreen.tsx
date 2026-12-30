@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useStore } from '../state/useStore'
 import { currentTaxYear, formatTaxYear } from '../domain/taxYear'
 import { figuresFor } from '../domain/filingFigures'
-import { TAX_YEARS } from '../config/taxYears'
+import { selectableTaxYears } from '../config/taxYears'
+import { RatesNotice } from './RatesNotice'
 import { MoneyDisplay } from './components/MoneyDisplay'
 import { NudgesPanel } from './NudgesPanel'
 import { BeforeYouFile } from './BeforeYouFile'
@@ -15,7 +16,7 @@ export function YearEndScreen() {
   const { state } = useStore()
   const [selectedYear, setSelectedYear] = useState<string>(currentTaxYear())
 
-  const availableYears = Object.keys(TAX_YEARS).sort().reverse()
+  const availableYears = selectableTaxYears()
   const figures = figuresFor(state.entries, selectedYear)
 
   return (
@@ -37,6 +38,8 @@ export function YearEndScreen() {
           ))}
         </select>
       </div>
+
+      <RatesNotice taxYear={selectedYear} />
 
       {/* Summary line */}
       <section className="year-end-summary">

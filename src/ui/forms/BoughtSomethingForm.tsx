@@ -4,6 +4,7 @@ import { useStore } from '../../state/useStore'
 import { parsePence } from '../../domain/money'
 import { categorise } from '../../domain/categoriser'
 import { CATEGORIES } from '../../config/categories'
+import { saveErrorMessage } from '../saveError'
 
 const BUSINESS_USE_OPTIONS = [
   { label: '수업 전용 (100%) / Only teaching', percent: 100 },
@@ -23,6 +24,7 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
   const [businessPercent, setBusinessPercent] = useState(100)
   const [amountError, setAmountError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const amountPence = parsePence(amount) ?? 0
   const isLarge = amountPence > state.settings.largePurchaseThresholdPence
@@ -50,12 +52,8 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
       return
     }
     setAmountError('')
+    setSaveError('')
     setBusy(true)
-
-    const userOverrode = category !== suggestedCategory
-    if (userOverrode && description.trim()) {
-      await learnMerchant(description, category)
-    }
 
     let finalAmountPence = fullPence
     let details: Record<string, unknown> | undefined
@@ -68,19 +66,30 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
       }
     }
 
-    await addEntry({
-      date,
-      type: 'expense',
-      amountPence: finalAmountPence,
-      description,
-      category,
-      details,
-    })
+    try {
+      const userOverrode = category !== suggestedCategory
+      if (userOverrode && description.trim()) {
+        await learnMerchant(description, category)
+      }
+      await addEntry({
+        date,
+        type: 'expense',
+        amountPence: finalAmountPence,
+        description,
+        category,
+        details,
+      })
+    } catch (e) {
+      setSaveError(saveErrorMessage(e))
+      setBusy(false)
+      return
+    }
     onDone()
   }
 
   return (
     <div>
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
       <label>
         날짜 / Date
         <input

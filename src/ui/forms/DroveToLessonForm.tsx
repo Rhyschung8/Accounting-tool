@@ -5,6 +5,7 @@ import { mileagePence } from '../../domain/mileage'
 import { getRates } from '../../config/taxYears'
 import { currentTaxYear, taxYearOf } from '../../domain/taxYear'
 import { MoneyDisplay } from '../components/MoneyDisplay'
+import { saveErrorMessage } from '../saveError'
 
 export function DroveToLessonForm({ onDone }: { onDone: () => void }) {
   const { state, addEntry } = useStore()
@@ -12,6 +13,7 @@ export function DroveToLessonForm({ onDone }: { onDone: () => void }) {
   const [destination, setDestination] = useState('')
   const [miles, setMiles] = useState('')
   const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const rates = getRates(currentTaxYear())
 
   const saved = useMemo(() => {
@@ -37,20 +39,28 @@ export function DroveToLessonForm({ onDone }: { onDone: () => void }) {
 
   async function add(dest: string, m: number) {
     if (busy) return
+    setSaveError('')
     setBusy(true)
-    await addEntry({
-      date: new Date().toISOString().slice(0, 10),
-      type: 'journey',
-      amountPence: mileagePence(m, rates, milesAlreadyThisYear),
-      description: `${dest}까지 운전 / Drove to ${dest}`,
-      category: 'travel',
-      details: { destination: dest, miles: m, ratePence: rates.mileageHigherPencePerMile },
-    })
+    try {
+      await addEntry({
+        date: new Date().toISOString().slice(0, 10),
+        type: 'journey',
+        amountPence: mileagePence(m, rates, milesAlreadyThisYear),
+        description: `${dest}까지 운전 / Drove to ${dest}`,
+        category: 'travel',
+        details: { destination: dest, miles: m, ratePence: rates.mileageHigherPencePerMile },
+      })
+    } catch (e) {
+      setSaveError(saveErrorMessage(e))
+      setBusy(false)
+      return
+    }
     onDone()
   }
 
   return (
     <div>
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
       {saved.map(([dest, m]) => (
         <button key={dest} className="payer-chip" disabled={busy} onClick={() => add(dest, m)}>
           {dest} — {m} miles
