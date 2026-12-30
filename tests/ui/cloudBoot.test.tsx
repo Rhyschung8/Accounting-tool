@@ -39,4 +39,14 @@ describe('CloudApp gate', () => {
     render(<CloudApp client={offlineClient()} />)
     await waitFor(() => expect(screen.getByText(/need to be online/i)).toBeInTheDocument())
   })
+  it('does not restart (and reload data) on a token refresh for the same user', async () => {
+    const c = client(true)
+    render(<CloudApp client={c} />)
+    await waitFor(() => expect(screen.getByText(/I got paid/)).toBeInTheDocument())
+    const authCallback = (c.auth.onAuthStateChange as any).mock.calls[0][0]
+    const callsBefore = c.auth.getUser.mock.calls.length
+    authCallback('TOKEN_REFRESHED', { user: { id: 'u1' } })
+    await new Promise(r => setTimeout(r, 0))
+    expect(c.auth.getUser.mock.calls.length).toBe(callsBefore)
+  })
 })

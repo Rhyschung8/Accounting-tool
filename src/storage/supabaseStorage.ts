@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { emptyAppData, DEFAULT_SETTINGS, type AppData, type StorageAdapter } from './storage'
+import { emptyAppData, ConflictError, DEFAULT_SETTINGS, type AppData, type StorageAdapter } from './storage'
 
 const TABLE = 'user_data'
 const BUCKET = 'receipts'
@@ -11,12 +11,16 @@ export function createSupabaseStorage(client: SupabaseClient): StorageAdapter {
     return data.user.id
   }
 
+  // updated_at of the row as last loaded/saved; null = no row yet; undefined = never loaded.
+  let version: string | null | undefined
+
   return {
     async load(): Promise<AppData> {
       const userId = await uid()
       const { data, error } = await client
-        .from(TABLE).select('data').eq('user_id', userId).maybeSingle()
+        .from(TABLE).select('data, updated_at').eq('user_id', userId).maybeSingle()
       if (error) throw error
+      version = data?.updated_at ?? null
       const blob = (data?.data ?? {}) as Partial<AppData>
       return {
         ...emptyAppData(),
@@ -26,13 +30,27 @@ export function createSupabaseStorage(client: SupabaseClient): StorageAdapter {
       }
     },
 
+    // Compare-and-swap on updated_at so a stale device can't overwrite newer data.
     async save(data: AppData): Promise<void> {
+      if (version === undefined) throw new Error('save() called before load()')
       const userId = await uid()
-      const { error } = await client.from(TABLE).upsert(
-        { user_id: userId, data, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' },
-      )
+      const updated_at = new Date().toISOString()
+      if (version === null) {
+        const { data: row, error } = await client.from(TABLE)
+          .insert({ user_id: userId, data, updated_at })
+          .select('updated_at').single()
+        if (error?.code === '23505') throw new ConflictError()
+        if (error) throw error
+        version = row.updated_at
+        return
+      }
+      const { data: rows, error } = await client.from(TABLE)
+        .update({ data, updated_at })
+        .eq('user_id', userId).eq('updated_at', version)
+        .select('updated_at')
       if (error) throw error
+      if (!rows || rows.length === 0) throw new ConflictError()
+      version = rows[0].updated_at
     },
 
     async saveReceipt(file: File): Promise<string> {

@@ -8,6 +8,8 @@ export interface Settings {
   folderChosen: boolean
   lastBackupAt?: string | null
   spouseIsBasicRateTaxpayer: boolean
+  /** Set once home-office entries have been rebuilt with weekly→monthly hours conversion. */
+  homeOfficeMonthlyFix?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +30,14 @@ export interface AppData {
 
 export function emptyAppData(): AppData {
   return { entries: [], settings: { ...DEFAULT_SETTINGS }, learnedMerchants: {} }
+}
+
+/** Thrown by save() when the stored data was changed elsewhere (another device) since it was loaded. */
+export class ConflictError extends Error {
+  constructor() {
+    super('Data was changed on another device')
+    this.name = 'ConflictError'
+  }
 }
 
 export interface StorageAdapter {

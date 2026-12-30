@@ -14,7 +14,7 @@ export async function getSessionUserId(client: SupabaseClient): Promise<string |
   return data.user?.id ?? null
 }
 
-export function onAuthChange(client: SupabaseClient, cb: (signedIn: boolean) => void): () => void {
-  const { data } = client.auth.onAuthStateChange((_event, session) => cb(!!session))
+export function onAuthChange(client: SupabaseClient, cb: (userId: string | null) => void): () => void {
+  const { data } = client.auth.onAuthStateChange((_event, session) => cb(session?.user?.id ?? null))
   return () => data.subscription.unsubscribe()
 }

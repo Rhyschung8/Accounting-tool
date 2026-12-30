@@ -558,6 +558,14 @@ a:focus-visible {
 }
 
 /* ─── Filing deadline reminder ──────────────────────────── */
+.rates-notice {
+  margin: var(--space-4) 0;
+  background: var(--colour-surface);
+  border-left: 4px solid var(--colour-warning);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  padding: var(--space-3) var(--space-4);
+}
+
 .deadline-reminder {
   margin-top: var(--space-6);
   background: var(--colour-surface);

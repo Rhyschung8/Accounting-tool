@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { useStore } from '../state/useStore'
 import { parsePence } from '../domain/money'
-import { TAX_YEARS } from '../config/taxYears'
+import { selectableTaxYears } from '../config/taxYears'
 import { pickFolder } from '../storage/fileSystemStorage'
+import { saveErrorMessage } from './saveError'
 
 type Screen = 'folder' | 'homeHours' | 'otherIncome'
 
@@ -15,10 +16,16 @@ export function FirstRun({
   /** Optional — called with the chosen handle so main.tsx can save it to IDB and swap the adapter */
   onFolderPicked?: (handle: FileSystemDirectoryHandle) => void
 }) {
-  const { setSettings, regenerateHomeOffice } = useStore()
+  const { setSettings, setHomeHours } = useStore()
   const [screen, setScreen] = useState<Screen>('folder')
   const [hours, setHours] = useState('')
   const [otherIncome, setOtherIncome] = useState('')
+  const [saveError, setSaveError] = useState('')
+
+  async function saved(fn: () => Promise<void>): Promise<boolean> {
+    setSaveError('')
+    try { await fn(); return true } catch (e) { setSaveError(saveErrorMessage(e)); return false }
+  }
 
   async function handleFolderPick() {
     try {
@@ -38,11 +45,8 @@ export function FirstRun({
   async function handleSaveHours() {
     const h = Number(hours)
     if (h > 0 && !isNaN(h)) {
-      await setSettings({ hoursPerWeekAtHome: h })
       // I2: regenerate home-office for every configured tax year (spec §12), not just the current one.
-      for (const ty of Object.keys(TAX_YEARS)) {
-        await regenerateHomeOffice(ty)
-      }
+      if (!(await saved(() => setHomeHours(h, selectableTaxYears())))) return
     }
     setScreen('otherIncome')
   }
@@ -53,16 +57,15 @@ export function FirstRun({
 
   async function handleComplete() {
     const pence = parsePence(otherIncome)
-    if (pence !== null) {
-      await setSettings({ otherIncomePence: pence })
-    }
-    await setSettings({ folderChosen: true })
-    onComplete()
+    const ok = await saved(() => setSettings({
+      folderChosen: true,
+      ...(pence !== null ? { otherIncomePence: pence } : {}),
+    }))
+    if (ok) onComplete()
   }
 
-  function handleSkipOtherIncome() {
-    setSettings({ folderChosen: true })
-    onComplete()
+  async function handleSkipOtherIncome() {
+    if (await saved(() => setSettings({ folderChosen: true }))) onComplete()
   }
 
   // M5: 1-2-3 step indicator helper
@@ -102,6 +105,7 @@ export function FirstRun({
     return (
       <div className="first-run">
         <StepIndicator current={2} />
+        {saveError && <p role="alert" className="form-error">{saveError}</p>}
         <h2>재택근무 / Working from home</h2>
         <label>
           주당 재택근무 시간 / Hours per week working from home
@@ -125,6 +129,7 @@ export function FirstRun({
   return (
     <div className="first-run">
       <StepIndicator current={3} />
+      {saveError && <p role="alert" className="form-error">{saveError}</p>}
       <h2>기타 수입 / Other income</h2>
       <p>
         피아노 교습 외 다른 수입이 있으신가요? / Do you have income from sources other than piano teaching?

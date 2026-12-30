@@ -15,17 +15,21 @@ export function CloudApp({ client }: { client: SupabaseClient }) {
   const [state, setState] = useState<State>('loading')
   const [store, setStore] = useState<ReturnType<typeof createStore> | null>(null)
   const bootId = useRef(0)
+  // undefined while booting; the signed-in user id (or null) once known
+  const bootedUser = useRef<string | null | undefined>(undefined)
 
   async function boot() {
     const id = ++bootId.current
+    bootedUser.current = undefined
     try {
       const uid = await getSessionUserId(client)
       if (id !== bootId.current) return
-      if (!uid) { setState('signedOut'); return }
+      if (!uid) { bootedUser.current = null; setState('signedOut'); return }
       if (id !== bootId.current) return
       const s = createStore(createSupabaseStorage(client))
       if (id !== bootId.current) return
       // P4-R2: do NOT call s.init() here — App's useEffect does it
+      bootedUser.current = uid
       setStore(s)
       setState('ready')
     } catch {
@@ -36,7 +40,10 @@ export function CloudApp({ client }: { client: SupabaseClient }) {
 
   useEffect(() => {
     boot()
-    const unsub = onAuthChange(client, () => boot())
+    // Token refreshes fire auth events too; only restart (and reload data) when the user changes.
+    const unsub = onAuthChange(client, uid => {
+      if (bootedUser.current !== undefined && uid !== bootedUser.current) boot()
+    })
     return () => { bootId.current++; unsub() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

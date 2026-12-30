@@ -37,7 +37,7 @@ export const GOOD_TO_KNOW: GuidanceTopic[] = [
     bodyKo:
       '레슨과 직접 관련된 비용은 소득에서 공제할 수 있습니다. 여기에는 전문 회비·보험, 교통비, 악기·교재, 홍보비, 재택근무비, 교육·연수비가 포함됩니다. ' +
       '차량을 사용한다면 실제 유류비 대신 마일당 정액 요율(마일리지 요율)을 사용하거나 실제 비용을 청구할 수 있으나, 두 방법을 동시에 사용할 수는 없습니다. ' +
-      '재택근무를 한다면 복잡한 계산 없이 주당 근무 시간에 따른 정액 요율을 사용할 수 있습니다. ' +
+      '재택근무를 한다면 복잡한 계산 없이 한 달 동안 집에서 일한 시간에 따라 정해진 정액 요율을 사용할 수 있습니다. ' +
       '현금주의(Cash Basis)로 신고한다면, 피아노 같은 업무용 장비를 구입한 해에 바로 전액 비용으로 공제할 수 있습니다.',
     bodyEn:
       'You can deduct costs directly related to your teaching from your income across six categories: professional fees and insurance, travel, equipment and materials, marketing, working from home, and training. ' +

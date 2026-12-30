@@ -5,7 +5,8 @@ import { useStore } from '../state/useStore'
 import { currentTaxYear, formatTaxYear } from '../domain/taxYear'
 import { toCsv } from '../domain/csvExport'
 import { strings } from '../i18n/strings'
-import { TAX_YEARS } from '../config/taxYears'
+import { selectableTaxYears } from '../config/taxYears'
+import { RatesNotice } from './RatesNotice'
 import { BigButton } from './components/BigButton'
 import { SummaryPanel } from './SummaryPanel'
 import { EntryList } from './EntryList'
@@ -93,7 +94,7 @@ export function HomeScreen() {
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const availableYears = Object.keys(TAX_YEARS).sort().reverse()
+  const availableYears = selectableTaxYears()
 
   useEffect(() => {
     return () => {
@@ -167,6 +168,8 @@ export function HomeScreen() {
         </header>
 
         <PageHelp content={PAGE_HELP.home} />
+
+        <RatesNotice taxYear={taxYear} />
 
         <SummaryPanel taxYear={taxYear} />
 
