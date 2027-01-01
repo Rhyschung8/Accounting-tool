@@ -105,6 +105,8 @@ export function BeforeYouFile({ taxYear }: Props) {
               {largePurchasesNoReceipt.length}개 /{' '}
               {largePurchasesNoReceipt.length} {largePurchasesNoReceipt.length === 1 ? 'item' : 'items'}.
               영수증을 첨부해두면 세무조사를 받을 때 유리해요 / Attaching receipts helps in case of a tax inquiry.
+              {' '}‘전체 내역’에서 항목을 눌러 영수증 사진을 추가할 수 있어요.
+              / Tap the entry in ‘All entries’ to add a receipt photo.
             </span>
           )}
         </li>

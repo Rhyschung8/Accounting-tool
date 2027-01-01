@@ -5,7 +5,7 @@
 // which bypasses the fetch handler entirely.
 
 // Bump this version on each deploy to invalidate old caches.
-const CACHE_NAME = 'piano-accounts-v2'
+const CACHE_NAME = 'piano-accounts-v3'
 
 // On install, cache nothing in advance (we don't know hashed asset names at
 // build time without a build plugin).  We populate the cache lazily on first

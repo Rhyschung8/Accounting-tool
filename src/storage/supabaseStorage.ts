@@ -3,6 +3,10 @@ import { emptyAppData, ConflictError, DEFAULT_SETTINGS, type AppData, type Stora
 
 const TABLE = 'user_data'
 const BUCKET = 'receipts'
+const TYPE_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+  heic: 'image/heic', heif: 'image/heif', gif: 'image/gif', pdf: 'application/pdf',
+}
 
 export function createSupabaseStorage(client: SupabaseClient): StorageAdapter {
   async function uid(): Promise<string> {
@@ -55,8 +59,16 @@ export function createSupabaseStorage(client: SupabaseClient): StorageAdapter {
 
     async saveReceipt(file: File): Promise<string> {
       const userId = await uid()
-      const path = `${userId}/${Date.now()}-${file.name}`
-      const { error } = await client.storage.from(BUCKET).upload(path, file)
+      // Storage keys reject many characters (Korean, spaces, some punctuation), so
+      // never use the phone's file name — just a unique name plus a safe extension.
+      const ext = (file.name.split('.').pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5)
+      const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const path = `${userId}/${unique}${ext ? '.' + ext : ''}`
+      // The stored type comes from the file itself, so give typeless files (some
+      // browsers leave HEIC/PDF blank) one from the extension — otherwise the
+      // "View receipt" link downloads the file instead of showing it.
+      const body = file.type ? file : new Blob([file], { type: TYPE_BY_EXT[ext] ?? 'application/octet-stream' })
+      const { error } = await client.storage.from(BUCKET).upload(path, body)
       if (error) throw error
       return path
     },

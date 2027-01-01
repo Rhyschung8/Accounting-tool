@@ -10,9 +10,16 @@ export function taxYearBounds(taxYear: string): { start: string; end: string } {
   return { start: `${startYear}-04-06`, end: `${startYear + 1}-04-05` }
 }
 
+/** Today's date as YYYY-MM-DD in the device's own time zone (UK time for her), not UTC. */
+export function localIsoDate(d: Date = new Date()): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 export function currentTaxYear(today: Date = new Date()): string {
-  const iso = today.toISOString().slice(0, 10)
-  return taxYearOf(iso)
+  return taxYearOf(localIsoDate(today))
 }
 
 export function formatTaxYear(taxYear: string): string {

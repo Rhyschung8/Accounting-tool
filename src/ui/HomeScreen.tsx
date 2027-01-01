@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useStore } from '../state/useStore'
 import { currentTaxYear, formatTaxYear } from '../domain/taxYear'
 import { toCsv } from '../domain/csvExport'
+import { currentFilingDeadline } from '../domain/taxDeadlines'
 import { strings } from '../i18n/strings'
 import { selectableTaxYears } from '../config/taxYears'
 import { RatesNotice } from './RatesNotice'
@@ -104,7 +105,8 @@ export function HomeScreen() {
 
   function handleExportCsv() {
     const csv = toCsv(state.entries, taxYear)
-    const blob = new Blob([csv], { type: 'text/csv' })
+    // Leading BOM so Excel opens the file as UTF-8 and the Korean text isn't garbled.
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -206,7 +208,9 @@ export function HomeScreen() {
 
         <FilingDeadlineReminder />
 
-        <NudgesPanel taxYear={currentTaxYear()} />
+        {/* Tips follow the return she's filing now (e.g. 2025/26 until 31 Jan),
+            falling back to the year in progress when no return is due. */}
+        <NudgesPanel taxYear={currentFilingDeadline(state.entries)?.taxYear ?? currentTaxYear()} showYear />
 
         {/* M4: empty-state welcome hint */}
         {state.entries.filter(e => !e.deletedAt).length === 0 && (

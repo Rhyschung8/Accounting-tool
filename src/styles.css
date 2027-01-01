@@ -526,6 +526,12 @@ a:focus-visible {
   gap: 0.75rem;
 }
 
+.nudges__year {
+  margin: 0;
+  font-size: var(--fs-sub);
+  color: var(--colour-muted);
+}
+
 .nudge-card {
   background: #FDF7F3;            /* M2: faint terracotta tint — sticky-note feel */
   border-left: 4px solid var(--colour-warning);
@@ -1090,6 +1096,13 @@ button[class=""] ,
   line-height: 1.5;
 }
 
+.year-end-summary__allowance-note {
+  font-size: 0.9em;
+  line-height: 1.5;
+  border-left: 4px solid var(--colour-warning);
+  padding-left: 0.75rem;
+}
+
 /* ─── Disclaimer / caveat ───────────────────────────────── */
 .disclaimer {
   font-size: 0.82em;
@@ -1582,6 +1595,27 @@ button[class=""] ,
 
 .entry-category-fixed {
   color: var(--colour-muted);
+  font-size: var(--fs-sub);
+}
+
+/* ─── Receipt picker ────────────────────────────────────── */
+.receipt-picker input[type="file"] {
+  min-height: var(--tap-min);
+  font-size: var(--fs-sub);
+  max-width: 100%;
+}
+
+.receipt-picker__chosen {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  color: var(--colour-muted);
+  font-size: var(--fs-sub);
+  overflow-wrap: anywhere;
+}
+
+.filing-step__allowance-note {
   font-size: var(--fs-sub);
 }
 

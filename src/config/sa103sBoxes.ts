@@ -9,6 +9,12 @@ export const TURNOVER_BOX: Sa103Box = {
   labelKo: '매출(총 수입)',
   labelEn: 'Your turnover (total takings)',
 }
+// Box 10.1 verified against SA103S 2025-26 form + notes: if you claim it you cannot deduct any expenses.
+export const TRADING_ALLOWANCE_BOX: Sa103Box = {
+  number: '10.1',
+  labelKo: '거래 소득 공제',
+  labelEn: 'Trading income allowance',
+}
 export const EXPENSES_BOX: Sa103Box = {
   number: '20',
   labelKo: '총 필요경비',
@@ -37,6 +43,7 @@ export const CATEGORY_BOX_NOTES: Record<string, { labelKo: string; labelEn: stri
 
 const BY_ROLE = {
   turnover: TURNOVER_BOX,
+  tradingAllowance: TRADING_ALLOWANCE_BOX,
   expenses: EXPENSES_BOX,
   netProfit: NET_PROFIT_BOX,
   netLoss: NET_LOSS_BOX,
