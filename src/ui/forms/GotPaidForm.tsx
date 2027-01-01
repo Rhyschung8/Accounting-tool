@@ -4,11 +4,12 @@ import { useStore } from '../../state/useStore'
 import { parsePence } from '../../domain/money'
 import { MoneyDisplay } from '../components/MoneyDisplay'
 import { saveErrorMessage } from '../saveError'
+import { localIsoDate } from '../../domain/taxYear'
 
 export function GotPaidForm({ onDone }: { onDone: () => void }) {
   const { state, addEntry } = useStore()
   const [isNew, setIsNew] = useState(false)
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(localIsoDate())
   const [amount, setAmount] = useState('')
   const [name, setName] = useState('')
   const [amountError, setAmountError] = useState('')
@@ -44,7 +45,7 @@ export function GotPaidForm({ onDone }: { onDone: () => void }) {
   async function addRepeat(description: string, amountPence: number) {
     if (busy) return
     await save({
-      date: new Date().toISOString().slice(0, 10),
+      date: localIsoDate(),
       type: 'income',
       amountPence,
       description,
@@ -56,7 +57,7 @@ export function GotPaidForm({ onDone }: { onDone: () => void }) {
     if (busy) return
     const pence = parsePence(amount)
     if (pence === null) {
-      setAmountError('금액을 입력해 주세요 / Please enter a valid amount')
+      setAmountError('올바른 금액을 입력해 주세요. / Please enter a valid amount.')
       return
     }
     setAmountError('')

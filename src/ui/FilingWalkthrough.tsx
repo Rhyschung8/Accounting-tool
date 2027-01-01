@@ -4,7 +4,12 @@ import { getBox, CATEGORY_BOX_NOTES } from '../config/sa103sBoxes'
 import { MoneyDisplay } from './components/MoneyDisplay'
 import { CATEGORIES } from '../config/categories'
 
-interface Props { figures: FilingFigures }
+interface Props {
+  figures: FilingFigures
+  /** Tax saved by claiming the flat trading allowance instead of expenses; 0 = use expenses. */
+  allowanceSavingPence?: number
+  tradingAllowancePence?: number
+}
 
 function categoryLabel(key: string): { labelKo: string; labelEn: string } {
   if (CATEGORY_BOX_NOTES[key]) return CATEGORY_BOX_NOTES[key]
@@ -13,11 +18,16 @@ function categoryLabel(key: string): { labelKo: string; labelEn: string } {
   return { labelKo: key, labelEn: key }
 }
 
-export function FilingWalkthrough({ figures }: Props) {
+export function FilingWalkthrough({ figures, allowanceSavingPence = 0, tradingAllowancePence = 100_000 }: Props) {
   const turnoverBox = getBox('turnover')
+  const allowanceBox = getBox('tradingAllowance')
   const expensesBox = getBox('expenses')
   const netProfitBox = getBox('netProfit')
   const netLossBox = getBox('netLoss')
+  // When the flat allowance beats her real expenses, walk her through that
+  // route instead (HMRC: claiming it means no expenses can be deducted).
+  const useAllowance = allowanceSavingPence > 0 && figures.turnoverPence > tradingAllowancePence
+  const allowanceProfitPence = figures.turnoverPence - tradingAllowancePence
 
   return (
     <>
@@ -48,6 +58,38 @@ export function FilingWalkthrough({ figures }: Props) {
         </p>
       </li>
 
+      {useAllowance ? (
+        <>
+          {/* Step 3 (allowance route): trading income allowance instead of expenses */}
+          <li className="filing-step filing-step--expenses">
+            <h3>3단계 / Step 3 — <span className="filing-step__box">칸 {allowanceBox.number}</span></h3>
+            <p>
+              <strong>{allowanceBox.labelKo} / {allowanceBox.labelEn}</strong>
+            </p>
+            <p className="filing-step__amount">
+              <MoneyDisplay pence={tradingAllowancePence} />
+            </p>
+            <p className="filing-step__allowance-note">
+              올해는 실제 경비(<MoneyDisplay pence={figures.expensesPence} />) 대신 £1,000 거래 소득 공제를 받으면 세금을 약 <MoneyDisplay pence={allowanceSavingPence} /> 덜 내요.
+              이 공제를 받으면 경비는 함께 청구할 수 없으니, 칸 {expensesBox.number}(총 필요경비)는 비워 두세요.
+              <br />
+              This year, claiming the £1,000 trading income allowance instead of your actual expenses (<MoneyDisplay pence={figures.expensesPence} />) saves you about <MoneyDisplay pence={allowanceSavingPence} /> in tax.
+              You can't claim expenses as well, so leave box {expensesBox.number} (total expenses) empty.
+            </p>
+          </li>
+
+          {/* Step 4 (allowance route): net profit = turnover minus the allowance */}
+          <li className="filing-step filing-step--profit">
+            <h3>4단계 / Step 4 — <span className="filing-step__box">칸 {netProfitBox.number}</span></h3>
+            <p>
+              <strong>{netProfitBox.labelKo} / {netProfitBox.labelEn}</strong>
+            </p>
+            <p className="filing-step__amount">
+              <MoneyDisplay pence={allowanceProfitPence} />
+            </p>
+          </li>
+        </>
+      ) : (<>
       {/* Step 3: Total allowable expenses */}
       <li className="filing-step filing-step--expenses">
         <h3>3단계 / Step 3 — <span className="filing-step__box">칸 {expensesBox.number}</span></h3>
@@ -99,6 +141,7 @@ export function FilingWalkthrough({ figures }: Props) {
           </p>
         </li>
       )}
+      </>)}
     </ol>
 
     {/* Collapsed by default — this app only fills in 3 boxes; everything

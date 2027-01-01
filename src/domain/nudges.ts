@@ -13,6 +13,19 @@ export interface Nudge {
   govUkUrl: string
 }
 
+/**
+ * How much less tax she'd pay by claiming the flat £1,000 trading allowance
+ * (SA103S box 10.1) instead of her actual expenses. 0 when it doesn't help.
+ * HMRC: if you claim the allowance you cannot deduct any expenses.
+ */
+export function tradingAllowanceSavingPence(figures: FilingFigures, otherIncomePence: number, rates: TaxYearRates): number {
+  if (figures.turnoverPence <= rates.tradingAllowancePence) return 0
+  if (figures.expensesPence >= rates.tradingAllowancePence) return 0
+  const actual = estimate(figures.netPence, otherIncomePence, rates)
+  const withAllowance = estimate(figures.turnoverPence - rates.tradingAllowancePence, otherIncomePence, rates)
+  return Math.max(0, actual.totalPence - withAllowance.totalPence)
+}
+
 export function computeNudges(figures: FilingFigures, settings: Settings, rates: TaxYearRates): Nudge[] {
   const out: Nudge[] = []
 
@@ -34,8 +47,10 @@ export function computeNudges(figures: FilingFigures, settings: Settings, rates:
     out.push({
       id: 'payments_on_account',
       titleKo: '선납(Payments on Account) 준비하기', titleEn: 'Payments on account — plan for advance payments',
-      bodyKo: '올해 세금과 국민보험이 £1,000를 넘으면, HMRC는 내년 세금의 절반도 미리 내라고 요청해요. 1월 31일에는 올해 세금 전액과 내년 세금 예상액의 절반을, 7월 31일에는 나머지 절반을 내야 해요. 그래서 이 금액을 처음 넘는 해 1월에는, 실제로 내는 돈이 위 예상 세금의 약 1.5배가 될 수 있어요.',
-      bodyEn: "If your tax and National Insurance for the year go over £1,000, HMRC will also ask you to pay 50% of next year's estimated bill in advance. On 31 January you pay this year's tax in full plus that 50%; the other 50% is due by 31 July. So in January of the first year this happens, what you pay can be about 1.5 times the estimated tax shown above.",
+      // Names the figure itself rather than "shown above": on the home screen the
+      // summary above can be a different tax year from these tips.
+      bodyKo: `올해 세금과 국민보험이 £1,000를 넘으면, HMRC는 내년 세금의 절반도 미리 내라고 요청해요. 1월 31일에는 올해 세금 전액과 내년 세금 예상액의 절반을, 7월 31일에는 나머지 절반을 내야 해요. 그래서 이 금액을 처음 넘는 해 1월에는, 실제로 내는 돈이 이번 세금 연도 예상 세금(${formatPounds(taxEstimate.totalPence)})의 약 1.5배가 될 수 있어요.`,
+      bodyEn: `If your tax and National Insurance for the year go over £1,000, HMRC will also ask you to pay 50% of next year's estimated bill in advance. On 31 January you pay this year's tax in full plus that 50%; the other 50% is due by 31 July. So in January of the first year this happens, what you pay can be about 1.5 times this tax year's estimated tax (${formatPounds(taxEstimate.totalPence)}).`,
       govUkUrl: 'https://www.gov.uk/understand-self-assessment-bill/payments-on-account',
     })
   }
@@ -51,17 +66,15 @@ export function computeNudges(figures: FilingFigures, settings: Settings, rates:
     })
   }
 
-  if (figures.turnoverPence > rates.tradingAllowancePence && figures.expensesPence < rates.tradingAllowancePence) {
-    const allowanceProfit = Math.max(0, figures.turnoverPence - rates.tradingAllowancePence)
-    const allowanceEstimate = estimate(allowanceProfit, settings.otherIncomePence, rates)
-    const savingsPence = taxEstimate.totalPence - allowanceEstimate.totalPence
+  {
+    const savingsPence = tradingAllowanceSavingPence(figures, settings.otherIncomePence, rates)
     if (savingsPence > 0) {
       const savings = formatPounds(savingsPence)
       out.push({
         id: 'trading_allowance',
-        titleKo: '£1,000 거래 공제가 더 유리할 수 있어요', titleEn: 'The £1,000 trading allowance may be better',
-        bodyKo: `올해 경비가 £1,000보다 적어요. 실제 경비 대신 £1,000 거래 공제를 청구하면 세금을 약 ${savings} 덜 낼 수 있어요. 두 가지를 비교해 보세요.`,
-        bodyEn: `Your expenses this year are under £1,000. Claiming the flat £1,000 trading allowance instead of your actual expenses could save you about ${savings} in tax. Worth comparing both.`,
+        titleKo: '£1,000 거래 소득 공제가 더 유리할 수 있어요', titleEn: 'The £1,000 trading allowance may be better',
+        bodyKo: `이 세금 연도의 경비가 £1,000보다 적어요. 실제 경비 대신 £1,000 거래 소득 공제를 청구하면 세금을 약 ${savings} 덜 낼 수 있어요. 두 가지를 비교해 보세요.`,
+        bodyEn: `Your expenses for this tax year are under £1,000. Claiming the flat £1,000 trading allowance instead of your actual expenses could save you about ${savings} in tax. Worth comparing both.`,
         govUkUrl: 'https://www.gov.uk/guidance/tax-free-allowances-on-property-and-trading-income',
       })
     }

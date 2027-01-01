@@ -1,6 +1,6 @@
 // src/domain/taxDeadlines.ts
 import type { Entry } from './entry'
-import { currentTaxYear, taxYearOf } from './taxYear'
+import { currentTaxYear, localIsoDate, taxYearOf } from './taxYear'
 
 export interface FilingDeadline {
   /** The tax year this deadline is for, e.g. "2025/26". */
@@ -50,7 +50,7 @@ export function currentFilingDeadline(entries: Entry[], today: Date = new Date()
   const firstYear = firstTradingYear(entries)
   if (firstYear === null) return null
 
-  const todayIso = today.toISOString().slice(0, 10)
+  const todayIso = localIsoDate(today)
   const previousStartYear = Number(currentTaxYear(today).split('/')[0]) - 1
   const previousTaxYear = taxYearString(previousStartYear)
   if (previousTaxYear < firstYear) return null

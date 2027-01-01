@@ -163,6 +163,16 @@ export function createStore(adapter: StorageAdapter) {
       await commit(s => withHomeOffice(s, taxYear))
     },
 
+    /** Upload a receipt photo/PDF; returns the stored name to put on the entry's receiptFile. */
+    uploadReceipt(file: File): Promise<string> {
+      return adapter.saveReceipt(file)
+    },
+
+    /** A short-lived link to view a stored receipt, or null if it can't be found. */
+    receiptUrl(name: string): Promise<string | null> {
+      return adapter.readReceiptUrl(name)
+    },
+
     /** Save the hours setting and rebuild home-office entries for the given years in one save. */
     async setHomeHours(hoursPerWeek: number, taxYears: string[]) {
       await commit(s => taxYears.reduce(withHomeOffice, {

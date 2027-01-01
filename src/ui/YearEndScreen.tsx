@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useStore } from '../state/useStore'
 import { currentTaxYear, formatTaxYear } from '../domain/taxYear'
 import { figuresFor } from '../domain/filingFigures'
-import { selectableTaxYears } from '../config/taxYears'
+import { currentFilingDeadline } from '../domain/taxDeadlines'
+import { getRates, selectableTaxYears } from '../config/taxYears'
+import { tradingAllowanceSavingPence } from '../domain/nudges'
 import { RatesNotice } from './RatesNotice'
 import { MoneyDisplay } from './components/MoneyDisplay'
 import { NudgesPanel } from './NudgesPanel'
@@ -14,10 +16,15 @@ import { PAGE_HELP } from '../config/pageHelp'
 
 export function YearEndScreen() {
   const { state } = useStore()
-  const [selectedYear, setSelectedYear] = useState<string>(currentTaxYear())
+  // Open on the return she's filing now (e.g. 2025/26 until 31 Jan), else the year in progress.
+  const [selectedYear, setSelectedYear] = useState<string>(
+    () => currentFilingDeadline(state.entries)?.taxYear ?? currentTaxYear(),
+  )
 
   const availableYears = selectableTaxYears()
   const figures = figuresFor(state.entries, selectedYear)
+  const rates = getRates(selectedYear)
+  const allowanceSavingPence = tradingAllowanceSavingPence(figures, state.settings.otherIncomePence, rates)
 
   return (
     <div className="year-end-screen">
@@ -58,6 +65,15 @@ export function YearEndScreen() {
             <dd><MoneyDisplay pence={Math.abs(figures.netPence)} /></dd>
           </div>
         </dl>
+        {allowanceSavingPence > 0 && (
+          <p className="year-end-summary__allowance-note" role="note">
+            £1,000 거래 소득 공제를 받는 게 더 유리해요. 그러면 신고할 순이익은 <MoneyDisplay pence={figures.turnoverPence - rates.tradingAllowancePence} />이고,
+            경비는 신고하지 않아요. 아래 단계를 따라 하세요.
+            <br />
+            Claiming the £1,000 trading income allowance works out better. Your net profit to report is then <MoneyDisplay pence={figures.turnoverPence - rates.tradingAllowancePence} />,
+            and you don't report expenses. Follow the steps below.
+          </p>
+        )}
         {figures.isLoss && (
           <p className="year-end-summary__loss-note">
             이번 연도는 손실이 발생했어요. 걱정하지 마세요 — 보통 다음 해 이익에서 공제할 수 있어요.
@@ -73,7 +89,11 @@ export function YearEndScreen() {
       <BeforeYouFile taxYear={selectedYear} />
 
       {/* Filing walkthrough */}
-      <FilingWalkthrough figures={figures} />
+      <FilingWalkthrough
+        figures={figures}
+        allowanceSavingPence={allowanceSavingPence}
+        tradingAllowancePence={rates.tradingAllowancePence}
+      />
 
       {/* Not-advice disclaimer */}
       <p className="disclaimer">

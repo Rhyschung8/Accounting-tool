@@ -89,9 +89,16 @@ describe('SupabaseStorageAdapter', () => {
   it('saveReceipt uploads under the user folder and returns the path', async () => {
     const { client, upload } = mockClient()
     const a = createSupabaseStorage(client)
-    const path = await a.saveReceipt(new File(['x'], 'r.jpg'))
-    expect(path).toMatch(/^user-1\/.*r\.jpg$/)
+    const path = await a.saveReceipt(new File(['x'], 'r.jpg', { type: 'image/jpeg' }))
+    expect(path).toMatch(/^user-1\/[a-z0-9-]+\.jpg$/)
     expect(upload).toHaveBeenCalledWith(path, expect.any(File))
+  })
+  it('saveReceipt never puts the phone file name (Korean, spaces) in the storage key, and types typeless files', async () => {
+    const { client, upload } = mockClient()
+    const a = createSupabaseStorage(client)
+    const path = await a.saveReceipt(new File(['x'], '영수증 사진 (1).HEIC'))
+    expect(path).toMatch(/^user-1\/[a-z0-9-]+\.heic$/)
+    expect((upload.mock.calls[0] as unknown[])[1]).toHaveProperty('type', 'image/heic')
   })
   it('readReceiptUrl returns a signed url', async () => {
     const { client, createSignedUrl } = mockClient()

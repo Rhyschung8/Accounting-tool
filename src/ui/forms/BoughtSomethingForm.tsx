@@ -1,10 +1,12 @@
 // src/ui/forms/BoughtSomethingForm.tsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useStore } from '../../state/useStore'
 import { parsePence } from '../../domain/money'
 import { categorise } from '../../domain/categoriser'
 import { CATEGORIES } from '../../config/categories'
 import { saveErrorMessage } from '../saveError'
+import { ReceiptPicker, RECEIPT_UPLOAD_ERROR } from '../components/ReceiptPicker'
+import { localIsoDate } from '../../domain/taxYear'
 
 const BUSINESS_USE_OPTIONS = [
   { label: '수업 전용 (100%) / Only teaching', percent: 100 },
@@ -14,8 +16,10 @@ const BUSINESS_USE_OPTIONS = [
 ]
 
 export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
-  const { state, addEntry, learnMerchant } = useStore()
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const { state, addEntry, learnMerchant, uploadReceipt } = useStore()
+  const [receipt, setReceipt] = useState<File | null>(null)
+  const uploaded = useRef<{ file: File; name: string } | null>(null)
+  const [date, setDate] = useState(localIsoDate())
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('uncategorised')
@@ -48,7 +52,7 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
     if (busy) return
     const fullPence = parsePence(amount)
     if (fullPence === null) {
-      setAmountError('금액을 입력해 주세요 / Please enter a valid amount')
+      setAmountError('올바른 금액을 입력해 주세요. / Please enter a valid amount.')
       return
     }
     setAmountError('')
@@ -66,6 +70,21 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
       }
     }
 
+    let receiptFile: string | undefined
+    if (receipt) {
+      try {
+        // Reuse an earlier upload of the same file if the save itself failed and she retries.
+        if (uploaded.current?.file !== receipt) {
+          uploaded.current = { file: receipt, name: await uploadReceipt(receipt) }
+        }
+        receiptFile = uploaded.current.name
+      } catch {
+        setSaveError(RECEIPT_UPLOAD_ERROR)
+        setBusy(false)
+        return
+      }
+    }
+
     try {
       const userOverrode = category !== suggestedCategory
       if (userOverrode && description.trim()) {
@@ -78,6 +97,7 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
         description,
         category,
         details,
+        ...(receiptFile ? { receiptFile } : {}),
       })
     } catch (e) {
       setSaveError(saveErrorMessage(e))
@@ -154,6 +174,7 @@ export function BoughtSomethingForm({ onDone }: { onDone: () => void }) {
           ))}
         </fieldset>
       )}
+      <ReceiptPicker file={receipt} onChange={setReceipt} />
       <button className="btn-primary" disabled={busy} onClick={handleSave}>저장 / Save</button>
     </div>
   )
